@@ -1,0 +1,473 @@
+{% extends 'admin.twig' %}
+
+{% block content %}
+<style>
+    .realtimeAlerts select.browser-default {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        background-color: #fff;
+        font-size: 14px;
+        display: block;
+    }
+    .realtimeAlerts select.browser-default:disabled {
+        background-color: #f5f5f5;
+        cursor: not-allowed;
+    }
+    .realtimeAlerts input.browser-default,
+    .realtimeAlerts textarea.browser-default {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+        box-sizing: border-box;
+    }
+</style>
+<div class="realtimeAlerts">
+    <h2>{{ 'RealtimeAlerts_ManageAlerts'|translate }}</h2>
+
+    <p class="description">{{ 'RealtimeAlerts_PluginDescription'|translate }}</p>
+
+    <!-- Alert Form -->
+    <div class="card">
+        <div class="card-content">
+            <h3 id="formTitle">{{ 'RealtimeAlerts_CreateAlert'|translate }}</h3>
+
+            <form id="alertForm">
+                <input type="hidden" id="idAlert" name="idAlert" value="">
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3" for="alertName"><strong>{{ 'General_Name'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <input type="text" id="alertName" name="name" class="browser-default" required>
+                    </div>
+                </div>
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3" for="idSite"><strong>{{ 'General_Website'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <select id="idSite" name="idSite" class="browser-default" required>
+                            <option value="">-- {{ 'SitesManager_SelectWebsite'|translate }} --</option>
+                            {% for site in sites %}
+                                <option value="{{ site.idsite }}">{{ site.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3" for="report"><strong>{{ 'RealtimeAlerts_Report'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <select id="report" name="report" class="browser-default" required disabled>
+                            <option value="">-- {{ 'RealtimeAlerts_SelectSiteFirst'|translate }} --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3" for="metric"><strong>{{ 'RealtimeAlerts_Metric'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <select id="metric" name="metric" class="browser-default" required disabled>
+                            <option value="">-- {{ 'RealtimeAlerts_SelectReportFirst'|translate }} --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3" for="metricCondition"><strong>{{ 'RealtimeAlerts_Condition'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <select id="metricCondition" name="metricCondition" class="browser-default">
+                            {% for key, label in metricConditions %}
+                                <option value="{{ key }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3" for="metricMatched"><strong>{{ 'RealtimeAlerts_Value'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <input type="number" id="metricMatched" name="metricMatched" class="browser-default" step="any" required>
+                    </div>
+                </div>
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3" for="checkInterval"><strong>{{ 'RealtimeAlerts_CheckInterval'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <select id="checkInterval" name="checkInterval" class="browser-default">
+                            {% for key, label in checkIntervals %}
+                                <option value="{{ key }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3"><strong>{{ 'RealtimeAlerts_Notifications'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <label style="display: block; margin-bottom: 5px;">
+                            <input type="checkbox" id="emailMe" name="emailMe" checked> {{ 'RealtimeAlerts_EmailMe'|translate }}
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group row" style="margin-bottom: 15px;">
+                    <label class="col-md-3" for="additionalEmails"><strong>{{ 'RealtimeAlerts_AdditionalEmails'|translate }}</strong></label>
+                    <div class="col-md-9">
+                        <textarea id="additionalEmails" name="additionalEmails" class="browser-default" rows="2" placeholder="{{ 'RealtimeAlerts_AdditionalEmailsPlaceholder'|translate }}"></textarea>
+                    </div>
+                </div>
+
+                <div class="form-group row">
+                    <div class="col-md-9 col-md-offset-3">
+                        <button type="submit" class="btn" id="submitAlert">{{ 'General_Save'|translate }}</button>
+                        <button type="button" class="btn" id="cancelEdit" style="display:none;">{{ 'General_Cancel'|translate }}</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Existing Alerts List -->
+    <div class="card" style="margin-top: 20px;">
+        <div class="card-content">
+            <h3>{{ 'RealtimeAlerts_YourAlerts'|translate }}</h3>
+
+            {% if alerts is empty %}
+                <p>{{ 'RealtimeAlerts_NoAlertsConfigured'|translate }}</p>
+            {% else %}
+                <table class="entityTable dataTable" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>{{ 'General_Name'|translate }}</th>
+                            <th>{{ 'RealtimeAlerts_Report'|translate }}</th>
+                            <th>{{ 'RealtimeAlerts_Metric'|translate }}</th>
+                            <th>{{ 'RealtimeAlerts_Condition'|translate }}</th>
+                            <th>{{ 'RealtimeAlerts_CheckInterval'|translate }}</th>
+                            <th>{{ 'General_Status'|translate }}</th>
+                            <th>{{ 'General_Actions'|translate }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for alert in alerts %}
+                            <tr data-idalert="{{ alert.idalert }}">
+                                <td>{{ alert.name }}</td>
+                                <td>{{ alert.report }}</td>
+                                <td>{{ alert.metric }}</td>
+                                <td>{{ metricConditions[alert.metric_condition] ?? alert.metric_condition }} {{ alert.metric_matched }}</td>
+                                <td>{{ checkIntervals[alert.check_interval] ?? alert.check_interval }}</td>
+                                <td>
+                                    {% if alert.enabled %}
+                                        <span style="color: green;">{{ 'General_Enabled'|translate }}</span>
+                                    {% else %}
+                                        <span style="color: gray;">{{ 'General_Disabled'|translate }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button class="btn editAlert" data-idalert="{{ alert.idalert }}">{{ 'General_Edit'|translate }}</button>
+                                    <button class="btn deleteAlert" data-idalert="{{ alert.idalert }}" style="color: red;">{{ 'General_Delete'|translate }}</button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Triggered Alerts History -->
+    <div class="card" style="margin-top: 20px;">
+        <div class="card-content">
+            <h3>{{ 'RealtimeAlerts_TriggeredAlerts'|translate }}</h3>
+
+            {% if triggeredAlerts is empty %}
+                <p>{{ 'RealtimeAlerts_NoAlertsTriggered'|translate }}</p>
+            {% else %}
+                <table class="entityTable dataTable" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>{{ 'General_Date'|translate }}</th>
+                            <th>{{ 'General_Name'|translate }}</th>
+                            <th>{{ 'General_Website'|translate }}</th>
+                            <th>{{ 'RealtimeAlerts_MeasuredValue'|translate }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for triggered in triggeredAlerts %}
+                            <tr>
+                                <td>{{ triggered.ts_triggered }}</td>
+                                <td>{{ triggered.name }}</td>
+                                <td>{{ triggered.idsite }}</td>
+                                <td>{{ triggered.value_measured }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+$(document).ready(function() {
+    var availableReports = {};
+
+    // Load reports when site changes - uses controller action for proper session auth
+    $('#idSite').on('change', function() {
+        var idSite = $(this).val();
+        var $report = $('#report');
+        var $metric = $('#metric');
+
+        // Reset dropdowns
+        $report.empty().append('<option value="">-- {{ 'RealtimeAlerts_LoadingReports'|translate|e('js') }} --</option>').prop('disabled', true);
+        $metric.empty().append('<option value="">-- {{ 'RealtimeAlerts_SelectReportFirst'|translate|e('js') }} --</option>').prop('disabled', true);
+        availableReports = {};
+
+        if (!idSite) {
+            $report.empty().append('<option value="">-- {{ 'RealtimeAlerts_SelectSiteFirst'|translate|e('js') }} --</option>');
+            return;
+        }
+
+        // Use controller action - session auth works properly here
+        $.ajax({
+            url: 'index.php',
+            data: {
+                module: 'RealtimeAlerts',
+                action: 'getReports',
+                idSite: idSite
+            },
+            dataType: 'json',
+            success: function(response) {
+                console.log('Reports Response:', response);
+
+                // Check for error response
+                if (response && response.error) {
+                    console.error('Error:', response.error);
+                    $report.empty().append('<option value="">-- Error: ' + response.error + ' --</option>');
+                    return;
+                }
+
+                // Convert to array if needed
+                var reports = Array.isArray(response) ? response : Object.values(response);
+
+                if (reports && reports.length > 0) {
+                    // Clear and rebuild the select using native DOM for reliability
+                    var selectEl = $report[0];
+                    selectEl.innerHTML = '<option value="">-- {{ 'RealtimeAlerts_SelectReport'|translate|e('js') }} --</option>';
+
+                    // Sort reports by category then name
+                    reports.sort(function(a, b) {
+                        var catA = (a.category || '').toLowerCase();
+                        var catB = (b.category || '').toLowerCase();
+                        if (catA !== catB) return catA.localeCompare(catB);
+                        return (a.name || '').toLowerCase().localeCompare((b.name || '').toLowerCase());
+                    });
+
+                    // Add options with category prefix
+                    for (var i = 0; i < reports.length; i++) {
+                        var report = reports[i];
+                        if (report && report.uniqueId) {
+                            availableReports[report.uniqueId] = report;
+                            var option = document.createElement('option');
+                            option.value = report.uniqueId;
+                            option.textContent = (report.category || 'Other') + ' > ' + (report.name || report.uniqueId);
+                            selectEl.appendChild(option);
+                        }
+                    }
+
+                    selectEl.disabled = false;
+                    console.log('Reports loaded successfully, count:', Object.keys(availableReports).length);
+                } else {
+                    console.error('No reports in response');
+                    $report[0].innerHTML = '<option value="">-- {{ 'General_Error'|translate|e('js') }} --</option>';
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('AJAX Error:', status, error);
+                console.error('Response:', xhr.responseText);
+                $report.empty().append('<option value="">-- {{ 'General_Error'|translate|e('js') }}: ' + error + ' --</option>');
+            }
+        });
+    });
+
+    // Load metrics when report changes
+    $('#report').on('change', function() {
+        var reportId = $(this).val();
+        var $metric = $('#metric');
+
+        $metric.empty();
+
+        if (!reportId || !availableReports[reportId]) {
+            $metric.append('<option value="">-- {{ 'RealtimeAlerts_SelectReportFirst'|translate|e('js') }} --</option>').prop('disabled', true);
+            return;
+        }
+
+        $metric.append('<option value="">-- {{ 'RealtimeAlerts_SelectMetric'|translate|e('js') }} --</option>');
+
+        var metrics = availableReports[reportId].metrics;
+        if (metrics) {
+            for (var key in metrics) {
+                if (metrics.hasOwnProperty(key)) {
+                    $metric.append('<option value="' + key + '">' + metrics[key] + '</option>');
+                }
+            }
+        }
+
+        $metric.prop('disabled', false);
+    });
+
+    // Form submission
+    $('#alertForm').on('submit', function(e) {
+        e.preventDefault();
+
+        var idAlert = $('#idAlert').val();
+
+        var additionalEmailsRaw = $('#additionalEmails').val();
+        var additionalEmails = additionalEmailsRaw ? additionalEmailsRaw.split('\n').filter(function(e) { return e.trim(); }) : [];
+
+        // Validate required fields
+        var alertName = $('#alertName').val();
+        var idSite = $('#idSite').val();
+        var report = $('#report').val();
+        var metric = $('#metric').val();
+
+        if (!alertName || !idSite || !report || !metric) {
+            alert('{{ 'General_ValidatorErrorEmptyValue'|translate|e('js') }}');
+            return;
+        }
+
+        // Use controller action for save - session auth works properly
+        var params = {
+            module: 'RealtimeAlerts',
+            action: 'saveAlert',
+            name: alertName,
+            'idSites[]': idSite,
+            report: report,
+            metric: metric,
+            metricCondition: $('#metricCondition').val(),
+            metricMatched: $('#metricMatched').val(),
+            checkInterval: $('#checkInterval').val(),
+            emailMe: $('#emailMe').is(':checked') ? 1 : 0
+        };
+
+        if (additionalEmails.length > 0) {
+            for (var i = 0; i < additionalEmails.length; i++) {
+                params['additionalEmails[' + i + ']'] = additionalEmails[i];
+            }
+        }
+
+        if (idAlert) {
+            params.idAlert = idAlert;
+        }
+
+        $.ajax({
+            url: 'index.php',
+            method: 'POST',
+            data: params,
+            dataType: 'json',
+            success: function(response) {
+                console.log('Save response:', response);
+                if (response && response.error) {
+                    alert(response.error || '{{ 'General_Error'|translate|e('js') }}');
+                } else {
+                    location.reload();
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('Save error:', error);
+                alert('{{ 'General_Error'|translate|e('js') }}');
+            }
+        });
+    });
+
+    // Edit alert - use controller action
+    $('.editAlert').on('click', function() {
+        var idAlert = $(this).data('idalert');
+
+        $.ajax({
+            url: 'index.php',
+            data: {
+                module: 'RealtimeAlerts',
+                action: 'getAlert',
+                idAlert: idAlert
+            },
+            dataType: 'json',
+            success: function(alertData) {
+                if (!alertData || alertData.error) {
+                    console.error('Error loading alert:', alertData);
+                    alert(alertData && alertData.error ? alertData.error : '{{ 'General_Error'|translate|e('js') }}');
+                    return;
+                }
+
+                $('#idAlert').val(alertData.idalert);
+                $('#alertName').val(alertData.name);
+
+                var siteId = alertData.id_sites && alertData.id_sites.length > 0 ? alertData.id_sites[0] : '';
+                $('#idSite').val(siteId).trigger('change');
+
+                // Wait for reports to load, then set values
+                setTimeout(function() {
+                    $('#report').val(alertData.report).trigger('change');
+                    setTimeout(function() {
+                        $('#metric').val(alertData.metric);
+                    }, 500);
+                }, 1000);
+
+                $('#metricCondition').val(alertData.metric_condition);
+                $('#metricMatched').val(alertData.metric_matched);
+                $('#checkInterval').val(alertData.check_interval);
+                $('#emailMe').prop('checked', alertData.email_me == 1);
+                $('#additionalEmails').val((alertData.additional_emails || []).join('\n'));
+
+                $('#formTitle').text('{{ 'RealtimeAlerts_EditAlert'|translate|e('js') }}');
+                $('#cancelEdit').show();
+                $('html, body').animate({ scrollTop: 0 }, 'fast');
+            },
+            error: function(xhr, status, error) {
+                console.error('Error loading alert:', error);
+                alert('{{ 'General_Error'|translate|e('js') }}');
+            }
+        });
+    });
+
+    // Cancel edit
+    $('#cancelEdit').on('click', function() {
+        $('#alertForm')[0].reset();
+        $('#idAlert').val('');
+        $('#report').empty().append('<option value="">-- {{ 'RealtimeAlerts_SelectSiteFirst'|translate|e('js') }} --</option>').prop('disabled', true);
+        $('#metric').empty().append('<option value="">-- {{ 'RealtimeAlerts_SelectReportFirst'|translate|e('js') }} --</option>').prop('disabled', true);
+        $('#formTitle').text('{{ 'RealtimeAlerts_CreateAlert'|translate|e('js') }}');
+        $(this).hide();
+    });
+
+    // Delete alert - use controller action
+    $('.deleteAlert').on('click', function() {
+        if (!confirm('{{ 'RealtimeAlerts_DeleteConfirm'|translate|e('js') }}')) {
+            return;
+        }
+
+        var idAlert = $(this).data('idalert');
+
+        $.ajax({
+            url: 'index.php',
+            method: 'POST',
+            dataType: 'json',
+            data: {
+                module: 'RealtimeAlerts',
+                action: 'deleteAlert',
+                idAlert: idAlert
+            },
+            success: function(response) {
+                if (response && response.error) {
+                    alert(response.error || '{{ 'General_Error'|translate|e('js') }}');
+                } else {
+                    location.reload();
+                }
+            }
+        });
+    });
+});
+</script>
+{% endblock %}
